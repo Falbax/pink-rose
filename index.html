@@ -1,0 +1,160 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Для тебя ❤️</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background:#030006;
+  overflow:hidden;
+  width:100vw;
+  height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-family:Arial,sans-serif;
+}
+canvas {
+  width:100%;
+  height:100%;
+  display:block;
+}
+</style>
+</head>
+<body>
+<canvas id="rose"></canvas>
+<script>
+const canvas=document.getElementById("rose");
+const ctx=canvas.getContext("2d");
+let W,H,D;
+
+function resize(){
+  D=Math.min(devicePixelRatio||1,2);
+  W=innerWidth; H=innerHeight;
+  canvas.width=W*D;
+  canvas.height=H*D;
+  ctx.setTransform(D,0,0,D,0,0);
+}
+addEventListener("resize",resize);
+resize();
+
+const colors=[
+ "#ff168c","#ff45ae","#ff80c8",
+ "#e90070","#ffaddb","#ff3a9d"
+];
+
+let points=[];
+
+// Формируем лепестки розы
+const layers=[
+ {n:6,r:0.22,len:1.12,w:0.48,z:-0.12},
+ {n:7,r:0.18,len:0.91,w:0.40,z:0.02},
+ {n:8,r:0.12,len:0.68,w:0.31,z:0.13},
+ {n:9,r:0.06,len:0.43,w:0.22,z:0.22}
+];
+
+layers.forEach((L,layer)=>{
+ for(let k=0;k<L.n;k++){
+  const angle=2*Math.PI*k/L.n+layer*0.29;
+  for(let i=0;i<13;i++){
+   const u=0.12+i/13*0.82;
+   for(let j=0;j<7;j++){
+    const v=-0.9+j*0.3;
+    const bend=0.35*Math.sin(Math.PI*u);
+    const a=angle+bend+v*0.12;
+    const width=L.w*Math.pow(Math.sin(Math.PI*u),0.7);
+    const r=L.r+L.len*u;
+    const x=r*Math.cos(a)-width*v*Math.sin(a);
+    const y=r*Math.sin(a)+width*v*Math.cos(a);
+    const z=L.z+0.38*Math.sin(Math.PI*u)
+      +0.13*(1-v*v)-0.12*u;
+    points.push({
+     x,y,z,
+     color:colors[(k+j+layer*2)%colors.length],
+     size:3.1+(1-Math.abs(v))*0.6
+    });
+   }
+  }
+ }
+});
+
+// Закрученная сердцевина
+for(let i=0;i<130;i++){
+ const t=i/130;
+ const a=t*Math.PI*13;
+ const r=0.025+0.34*t;
+ points.push({
+  x:r*Math.cos(a),
+  y:r*Math.sin(a),
+  z:0.30+0.15*t,
+  color:colors[i%colors.length],
+  size:3.5
+ });
+}
+
+// Частицы для свечения
+let stars=Array.from({length:65},()=>({
+ x:Math.random()*2-1,
+ y:Math.random()*2-1,
+ s:Math.random()*2+0.5
+}));
+
+function draw(time){
+ ctx.clearRect(0,0,W,H);
+
+ const scale=Math.min(W,H)*0.245;
+ const angle=time*0.00022;
+ const ca=Math.cos(angle),sa=Math.sin(angle);
+ const tilt=0.82;
+ const ct=Math.cos(tilt),st=Math.sin(tilt);
+
+ // Фоновые частицы
+ stars.forEach(p=>{
+  const x=W/2+p.x*W*0.48;
+  const y=H/2+p.y*H*0.48;
+  ctx.fillStyle="rgba(255,90,180,0.3)";
+  ctx.beginPath();
+  ctx.arc(x,y,p.s,0,Math.PI*2);
+  ctx.fill();
+ });
+
+ // Вращаем и проецируем текст
+ const projected=points.map(p=>{
+  const x=p.x*ca-p.y*sa;
+  const y=p.x*sa+p.y*ca;
+  const yy=y*ct-p.z*st;
+  const zz=y*st+p.z*ct;
+  const perspective=3.8/(3.8+zz);
+  return {
+   x:W/2+x*scale*perspective,
+   y:H/2-yy*scale*perspective,
+   z:zz,
+   size:p.size*perspective,
+   color:p.color
+  };
+ });
+
+ projected.sort((a,b)=>a.z-b.z);
+
+ projected.forEach(p=>{
+  ctx.save();
+  ctx.font=`bold ${p.size}px Arial`;
+  ctx.textAlign="center";
+  ctx.textBaseline="middle";
+  ctx.shadowColor=p.color;
+  ctx.shadowBlur=9;
+  ctx.fillStyle=p.color;
+  ctx.globalAlpha=0.95;
+  ctx.fillText("для тебя",p.x,p.y);
+  ctx.restore();
+ });
+
+ requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
